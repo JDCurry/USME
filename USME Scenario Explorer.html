@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>USME Scenario Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: an instrument panel. Controls on the left rail, read-outs and charts on the right, evidence grid below. */
+:root{--paper:#f3f5f7;--panel:#ffffff;--ink:#16222d;--muted:#5a6976;--line:#d5dbe1;--accent:#1f5fbf;--pov:#0b5fa5;--ob:#c8601a;--base:#8a949e;
+  --gA:#08306b;--gB:#3f7fbf;--gC:#9ecae1;--gD:#deebf7;--gS:#bdbdbd;--tA:#fff;--tB:#fff;--tC:#0d1b26;--tD:#0d1b26;--tS:#0d1b26;--good:#1b7a4b;--warn:#b25b00;--bad:#a8322a;
+  --display:"Archivo","IBM Plex Sans",system-ui,sans-serif;--body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--mono:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--paper:#10171d;--panel:#18222b;--ink:#e6ecf1;--muted:#9aa8b4;--line:#2c3a46;--accent:#6aa5f2;--pov:#6fb1ea;--ob:#eb9a5c;--base:#77838f;--gA:#9cc4f5;--gB:#5b93d1;--gC:#35608c;--gD:#243c55;--gS:#55606a;--tA:#0d1b26;--tB:#0d1b26;--tC:#e6ecf1;--tD:#e6ecf1;--tS:#e6ecf1;--good:#5fc892;--warn:#e6a04a;--bad:#ef8279}}
+:root[data-theme="dark"]{color-scheme:dark;--paper:#10171d;--panel:#18222b;--ink:#e6ecf1;--muted:#9aa8b4;--line:#2c3a46;--accent:#6aa5f2;--pov:#6fb1ea;--ob:#eb9a5c;--base:#77838f;--gA:#9cc4f5;--gB:#5b93d1;--gC:#35608c;--gD:#243c55;--gS:#55606a;--tA:#0d1b26;--tB:#0d1b26;--tC:#e6ecf1;--tD:#e6ecf1;--tS:#e6ecf1;--good:#5fc892;--warn:#e6a04a;--bad:#ef8279}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:400 15px/1.5 var(--body)}
+h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:22px 20px 14px;max-width:1240px;margin:0 auto}
+.top h1{font-size:28px;font-weight:700;letter-spacing:-.01em}
+.top p{margin:6px 0 0;max-width:70ch;color:var(--muted)}
+.flag{display:inline-block;margin-top:10px;padding:4px 10px;border:1px solid var(--warn);color:var(--warn);border-radius:3px;font-size:13px;font-weight:500}
+</style>
+<header class="top">
+  <h1>USME Scenario Explorer</h1>
+  <p>A ten-state model of poverty, obesity and the local conditions around them. Move a lever and see where the model routes it, how fast, and which links carry the effect.</p>
+  <span class="flag">Illustrative parameters. Nothing here is calibrated to county data, and no curve is a forecast.</span>
+</header>
+
+<style>
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px 28px;display:grid;grid-template-columns:330px minmax(0,1fr);gap:18px;align-items:start}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
+.card h2{font-size:15px;font-weight:600;letter-spacing:.01em;margin-bottom:10px}
+.rail{display:grid;gap:14px}
+.ctl{display:grid;gap:2px;margin-bottom:10px}
+.ctl label{display:flex;justify-content:space-between;gap:8px;font-size:13.5px}
+.ctl label span.v{font-family:var(--mono);font-size:12.5px;color:var(--muted);white-space:nowrap}
+.ctl input[type=range]{width:100%;accent-color:var(--accent);margin:2px 0 0}
+.ctl small{color:var(--muted);font-size:12px;line-height:1.35}
+.chk{display:flex;gap:8px;align-items:center;font-size:13.5px;margin-bottom:8px}
+.presets{display:flex;flex-wrap:wrap;gap:6px}
+.presets button{font:500 12.5px var(--body);padding:5px 9px;border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:4px;cursor:pointer}
+.presets button:hover{border-color:var(--accent);color:var(--accent)}
+select{font:400 13.5px var(--body);padding:3px 6px;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:4px}
+</style>
+<div class="wrap">
+<aside class="rail">
+  <section class="card">
+    <h2>Start from a scenario</h2>
+    <div class="presets" id="presets"></div>
+  </section>
+  <section class="card">
+    <h2>Cash transfer</h2>
+    <div class="chk"><input type="checkbox" id="cashOn"><label for="cashOn">Guaranteed income is active</label></div>
+    <div class="ctl"><label for="lift">Poor residents lifted over the line <span class="v" id="liftV"></span></label><input type="range" id="lift" min="0" max="1" step="0.05" value="0.5"><small>Accounting effect. Read it from the local income-to-poverty distribution (ACS table C17002).</small></div>
+    <div class="ctl"><label for="qrec">Adults receiving the transfer <span class="v" id="qrecV"></span></label><input type="range" id="qrec" min="0" max="1" step="0.05" value="0.3"></div>
+    <div class="ctl"><label for="grel">Transfer size <span class="v" id="grelV"></span></label><input type="range" id="grel" min="0" max="2" step="0.1" value="1"><small>Scales the measured labor response: 2.0 points lower participation at $1,000 a month.</small></div>
+    <div class="ctl"><label for="omega">Pass-through into feedback links <span class="v" id="omegaV"></span></label><input type="range" id="omega" min="0" max="1" step="0.05" value="0"><small>0 keeps only measured effects. 1 assumes lifted households behave as if market income rose. Untested.</small></div>
+  </section>
+  <section class="card">
+    <h2>Condition targets</h2>
+    <div class="ctl"><label for="uK">Health coverage <span class="v" id="uKV"></span></label><input type="range" id="uK" min="0" max="2" step="0.1" value="0"></div>
+    <div class="ctl"><label for="uH">Housing stability <span class="v" id="uHV"></span></label><input type="range" id="uH" min="0" max="1.5" step="0.1" value="0"></div>
+    <div class="ctl"><label for="uW">Living-wage employment <span class="v" id="uWV"></span></label><input type="range" id="uW" min="0" max="1" step="0.1" value="0"></div>
+    <div class="ctl"><label for="uN">Concentrated poverty <span class="v" id="uNV"></span></label><input type="range" id="uN" min="0" max="1.5" step="0.1" value="0"><small>Moves the resting share of residents in high-poverty tracts downward.</small></div>
+    <div class="ctl"><label for="uF">Food retail <span class="v" id="uFV"></span></label><input type="range" id="uF" min="0" max="2" step="0.1" value="0"></div>
+  </section>
+  <section class="card">
+    <h2>Assumptions</h2>
+    <div class="ctl"><label for="fb">Feedback strength <span class="v" id="fbV"></span></label><input type="range" id="fb" min="0.5" max="2.5" step="0.05" value="1"><small>Multiplies every link between states. Above about 1.55 a second, high-poverty equilibrium appears.</small></div>
+    <div class="chk"><input type="checkbox" id="shockOn"><label for="shockOn">Two-year shock to poverty entry at year 5</label></div>
+    <div class="ctl"><label for="eta">Resilience buffering <span class="v" id="etaV"></span></label><input type="range" id="eta" min="0" max="1" step="0.05" value="0.5"></div>
+    <div class="ctl"><label for="disc">Discount rate for person-years</label><select id="disc"><option value="0.02">2%</option><option value="0.03" selected>3%</option><option value="0.07">7%</option></select></div>
+  </section>
+</aside>
+
+<style>
+.main{display:grid;gap:14px;min-width:0}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+@media (max-width:700px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:10px 12px;min-width:0}
+.tile .k{font-size:12px;color:var(--muted)}
+.tile .n{font:500 22px/1.2 var(--mono);font-variant-numeric:tabular-nums;margin-top:2px}
+.tile .s{font-size:12px;color:var(--muted);margin-top:2px}
+.pill{display:inline-block;padding:1px 8px;border-radius:10px;font-size:12px;font-weight:500;border:1px solid currentColor}
+.pill.good{color:var(--good)}.pill.bad{color:var(--bad)}.pill.warn{color:var(--warn)}
+.charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:760px){.charts{grid-template-columns:minmax(0,1fr)}}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12.5px;color:var(--muted);margin:-2px 0 6px}
+.legend i{display:inline-block;width:18px;height:0;border-top:2.5px solid;vertical-align:middle;margin-right:5px}
+.legend i.dash{border-top-style:dashed}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--body);font-size:11px;fill:var(--muted)}
+.note{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+</style>
+<main class="main">
+  <section class="tiles" aria-live="polite">
+    <div class="tile"><div class="k">Poverty after 10 years</div><div class="n" id="tP10">–</div><div class="s" id="tP10s"></div></div>
+    <div class="tile"><div class="k">Obesity after 30 years</div><div class="n" id="tO30">–</div><div class="s" id="tO30s"></div></div>
+    <div class="tile"><div class="k">Loop gain</div><div class="n" id="tG">–</div><div class="s" id="tGs"></div></div>
+    <div class="tile"><div class="k">Equilibria without intervention</div><div class="n" id="tE">–</div><div class="s" id="tEs"></div></div>
+  </section>
+
+  <section class="charts">
+    <div class="card">
+      <h2>Poverty rate</h2>
+      <div class="legend"><span><i style="border-color:var(--base)" class="dash"></i>no intervention</span><span><i style="border-color:var(--pov)"></i>counting the transfer</span><span><i style="border-color:var(--accent)" class="dash"></i>market income only</span></div>
+      <svg id="chP" viewBox="0 0 460 250" role="img" aria-label="Poverty rate over 30 years"></svg>
+    </div>
+    <div class="card">
+      <h2>Adult obesity</h2>
+      <div class="legend"><span><i style="border-color:var(--base)" class="dash"></i>no intervention</span><span><i style="border-color:var(--ob)"></i>scenario</span></div>
+      <svg id="chO" viewBox="0 0 460 250" role="img" aria-label="Adult obesity prevalence over 30 years"></svg>
+    </div>
+  </section>
+
+  <style>
+  .two{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:14px}
+  @media (max-width:760px){.two{grid-template-columns:minmax(0,1fr)}}
+  .bars{display:grid;gap:5px}
+  .bar{display:grid;grid-template-columns:150px minmax(0,1fr) 58px;gap:8px;align-items:center;font-size:13px}
+  .bar .track{position:relative;height:12px;background:var(--paper);border:1px solid var(--line);border-radius:2px}
+  .bar .track::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;border-left:1px solid var(--muted)}
+  .bar .fill{position:absolute;top:0;bottom:0;background:var(--accent)}
+  .bar .fill.neg{background:var(--ob)}
+  .bar .val{font:400 12.5px var(--mono);text-align:right;color:var(--muted)}
+  dl.ro{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;margin:0;font-size:13.5px}
+  dl.ro dd{margin:0;font-family:var(--mono);font-variant-numeric:tabular-nums;text-align:right}
+  </style>
+  <section class="two">
+    <div class="card">
+      <h2>Conditions after 30 years</h2>
+      <div class="bars" id="bars"></div>
+      <p class="note">Change from the no-intervention level, in points on each zero-to-100 index. The scale is fixed at ±25 points.</p>
+    </div>
+    <div class="card">
+      <h2>Read-outs</h2>
+      <dl class="ro" id="ro"></dl>
+      <p class="note" id="roNote"></p>
+    </div>
+  </section>
+
+  <style>
+  .ev{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+  @media (max-width:860px){.ev{grid-template-columns:minmax(0,1fr)}}
+  .gridwrap{overflow-x:auto}
+  table.mx{border-collapse:separate;border-spacing:2px;font-size:12px}
+  table.mx th{font-weight:500;color:var(--muted);text-align:right;padding:0 6px 0 0;white-space:nowrap}
+  table.mx thead th{text-align:center;padding:0 0 2px}
+  table.mx td{width:30px;height:26px;padding:0;text-align:center;background:var(--paper);border-radius:2px}
+  table.mx td.self{background:var(--line)}
+  table.mx td button{all:unset;display:block;width:100%;height:26px;line-height:26px;cursor:pointer;border-radius:2px;font:500 11.5px var(--mono)}
+  table.mx td button.A{background:var(--gA);color:var(--tA)}table.mx td button.B{background:var(--gB);color:var(--tB)}
+  table.mx td button.C{background:var(--gC);color:var(--tC)}table.mx td button.D{background:var(--gD);color:var(--tD)}
+  table.mx td button.S{background:var(--gS);color:var(--tS)}
+  table.mx td button.null{background:var(--panel);color:var(--ink);box-shadow:inset 0 0 0 2px var(--gB)}
+  table.mx td button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
+  .key{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--muted);margin-top:8px}
+  .key b{display:inline-block;width:12px;height:12px;border-radius:2px;vertical-align:-2px;margin-right:4px}
+  .detail h3{font-size:15px;font-weight:600}
+  .detail p{margin:6px 0 0;font-size:13.5px}
+  .detail .meta{color:var(--muted);font-size:12.5px}
+  </style>
+  <section class="card">
+    <h2>Evidence behind each link</h2>
+    <div class="ev">
+      <div>
+        <div class="gridwrap"><table class="mx" id="mx" aria-label="Sign and evidence grade of each link; rows are where a link starts, columns what it acts on"></table></div>
+        <div class="key"><span><b style="background:var(--gA)"></b>A randomized trial</span><span><b style="background:var(--gB)"></b>B quasi-experiment</span><span><b style="background:var(--gC)"></b>C longitudinal</span><span><b style="background:var(--gD)"></b>D cross-sectional</span><span><b style="background:var(--gS)"></b>S structural</span><span><b style="background:var(--panel);box-shadow:inset 0 0 0 2px var(--gB)"></b>0 tested, no effect found</span></div>
+      </div>
+      <div class="detail" id="detail"></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>How to read this</h2>
+    <p class="note" style="margin-top:0;max-width:78ch">Poverty follows entry and exit flows anchored to national one-year transition rates (6.2% entry, 42.0% exit). Obesity follows incidence, remission and population turnover. Eight conditions relax toward targets that depend on poverty and on each other. Links that the best studies found to be null are set to zero, which is why coverage and food retail change neither headline outcome. The loop gain is the spectral radius of the matrix of steady-state gains; below 1 the resting state is locally stable. The equilibrium check integrates from the best and worst corners of the state space; if both end in the same place there is one equilibrium. Every other coefficient is a placeholder for an estimate that has not been made.</p>
+  </section>
+</main>
+</div>
+
+<script>
+// USME v2 engine: a line-for-line port of usme_model.py.
+// Illustrative parameters only; nothing here is estimated from county data.
+const USME = (() => {
+  const STATES = ["P", "O", "W", "E", "H", "K", "F", "S", "T", "N"];
+  const RELAX = ["W", "E", "H", "K", "F", "S", "T", "N"];
+  const IX = Object.fromEntries(STATES.map((s, i) => [s, i]));
+  const ASSET = [-1, -1, 1, 1, 1, 1, 1, 1, 1, -1];
+  const COUPLINGS = ["a_W", "a_H", "a_K", "a_O", "b_W", "b_E", "b_S", "b_N", "c_N", "c_Phi", "c_F", "c_P",
+    "th_WE", "th_WH", "th_WT", "th_EP", "th_EN", "th_HP", "th_KP", "th_FP", "th_SP", "th_TP", "th_NP", "phi_P"];
+  const ORUS_DLFP = -0.020;
+  const expit = z => 1 / (1 + Math.exp(-z));
+  const logit = q => Math.log(q / (1 - q));
+
+  function twoStateRates(pEntry = 0.062, pExit = 0.420) {
+    const s = pEntry + pExit, k = -Math.log(1 - s);
+    return [k * pEntry / s, k * pExit / s];
+  }
+
+  function defaultParams() {
+    const [a, b] = twoStateRates();
+    return {
+      ref: { P: a / (a + b), O: 0.40, W: 0.60, E: 0.55, H: 0.70, K: 0.90, F: 0.55, S: 0.50, T: 0.60, N: 0.15 },
+      lam_in0: a, lam_out0: b,
+      a_W: 1.5, a_H: 0.8, a_K: 0.0, a_O: 0.10,
+      b_W: 1.0, b_E: 0.8, b_S: 0.4, b_N: 0.5,
+      g_s: 1.0, eta_C: 0.5,
+      rho: 0.02, mu: 0.03, O_in: 0.25,
+      c_N: 0.5, c_Phi: 0.3, c_F: 0.0, c_P: 0.0,
+      tau: { W: 3, E: 15, H: 4, K: 2, F: 6, S: 12, T: 8, N: 10 },
+      th_WE: 1.0, th_WH: 0.6, th_WT: 0.2, th_EP: 1.0, th_EN: 0.8, th_HP: 2.0, th_KP: 0.0,
+      th_FP: 1.5, th_SP: 1.0, th_TP: 1.0, th_NP: 4.0,
+      Phi_ref: 0.12, phi_P: 4.0,
+    };
+  }
+
+  // Multiply every cross-coupling coefficient by s (feedback strength).
+  function scaled(p, s) {
+    const q = { ...p, ref: { ...p.ref }, tau: { ...p.tau } };
+    for (const k of COUPLINGS) q[k] = p[k] * s;
+    return q;
+  }
+
+  const refState = p => STATES.map(s => p.ref[s]);
+  const g = (u, k) => (u && u[k] !== undefined ? u[k] : 0);
+  const resilience = x => Math.pow(x[IX.S] * x[IX.E] * x[IX.W] * x[IX.H], 0.25);
+  const resourcePoverty = (P, u) => P * (1 - g(u, "passthrough") * g(u, "lift"));
+  const foodInsecurity = (RP, p) => expit(logit(p.Phi_ref) + p.phi_P * (RP - p.ref.P));
+  const iota0 = p => (p.rho * p.ref.O + p.mu * (p.ref.O - p.O_in)) / (1 - p.ref.O);
+
+  function rhs(x, p, u, shock = 0) {
+    const [P, O, W, E, H, K, F, S, T, N] = x, r = p.ref;
+    const dRP = resourcePoverty(P, u) - r.P;
+    const linIn = -p.a_W * (W - r.W) - p.a_H * (H - r.H) - p.a_K * (K - r.K) + p.a_O * (O - r.O)
+      + p.g_s * (1 - p.eta_C * resilience(x)) * shock;
+    const linOut = p.b_W * (W - r.W) + p.b_E * (E - r.E) + p.b_S * (S - r.S) - p.b_N * (N - r.N);
+    const lamIn = p.lam_in0 * Math.exp(linIn), lamOut = p.lam_out0 * Math.exp(linOut);
+    const Phi = foodInsecurity(dRP + r.P, p);
+    const iota = iota0(p) * Math.exp(p.c_N * (N - r.N) + p.c_Phi * (Phi - p.Phi_ref) - p.c_F * (F - r.F) + p.c_P * dRP);
+    const z = {
+      W: logit(r.W) + p.th_WE * (E - r.E) + p.th_WH * (H - r.H) + p.th_WT * (T - r.T),
+      E: logit(r.E) - p.th_EP * dRP - p.th_EN * (N - r.N),
+      H: logit(r.H) - p.th_HP * dRP,
+      K: logit(r.K) - p.th_KP * dRP,
+      F: logit(r.F) - p.th_FP * dRP,
+      S: logit(r.S) - p.th_SP * dRP,
+      T: logit(r.T) - p.th_TP * dRP,
+      N: logit(r.N) + p.th_NP * dRP,
+    };
+    const out = [lamIn * (1 - P) - lamOut * P, iota * (1 - O) - p.rho * O - p.mu * (O - p.O_in)];
+    for (const k of RELAX) out.push((expit(z[k] + g(u, "u_" + k)) - x[IX[k]]) / p.tau[k]);
+    return out;
+  }
+
+  const axpy = (x, a, k) => x.map((v, i) => v + a * k[i]);
+  function rk4Step(x, p, dt, u0, u1, u2, s0, s1, s2) {
+    const k1 = rhs(x, p, u0, s0), k2 = rhs(axpy(x, 0.5 * dt, k1), p, u1, s1);
+    const k3 = rhs(axpy(x, 0.5 * dt, k2), p, u1, s1), k4 = rhs(axpy(x, dt, k3), p, u2, s2);
+    return x.map((v, i) => v + dt / 6 * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
+  }
+
+  // uFn: t -> inputs object or null; shockFn: t -> number.
+  function simulate(x0, p, tEnd, dt, uFn, shockFn, every = 1) {
+    const uf = uFn || (() => null), sf = shockFn || (() => 0);
+    let x = x0.slice(); const n = Math.round(tEnd / dt), t = [0], X = [x.slice()];
+    for (let k = 0; k < n; k++) {
+      const tk = k * dt;
+      x = rk4Step(x, p, dt, uf(tk), uf(tk + 0.5 * dt), uf(tk + dt), sf(tk), sf(tk + 0.5 * dt), sf(tk + dt));
+      if ((k + 1) % every === 0) { t.push((k + 1) * dt); X.push(x.slice()); }
+    }
+    return { t, X };
+  }
+
+  function jacobian(x, p, u, h = 1e-6) {
+    const J = Array.from({ length: 10 }, () => new Array(10).fill(0));
+    for (let j = 0; j < 10; j++) {
+      const xp = x.slice(), xm = x.slice(); xp[j] += h; xm[j] -= h;
+      const fp = rhs(xp, p, u), fm = rhs(xm, p, u);
+      for (let i = 0; i < 10; i++) J[i][j] = (fp[i] - fm[i]) / (2 * h);
+    }
+    return J;
+  }
+
+  // Spectral radius of D^{-1}|A| by power iteration on the shifted matrix G + I.
+  function loopGain(J) {
+    const n = J.length, G = J.map((row, i) => row.map((v, j) => (i === j ? 1 : Math.abs(v) / -J[i][i])));
+    let v = new Array(n).fill(1), lam = 1;
+    for (let it = 0; it < 4000; it++) {
+      const w = G.map(row => row.reduce((s, a, j) => s + a * v[j], 0));
+      const norm = Math.max(...w);
+      lam = norm; v = w.map(a => a / norm);
+    }
+    return lam - 1;
+  }
+
+  function settle(x0, p, u, dt = 0.2, tol = 1e-10, tMax = 40000) {
+    let x = x0.slice(), t = 0, res = Infinity;
+    while (t < tMax) {
+      for (let k = 0; k < 250; k++) x = rk4Step(x, p, dt, u, u, u, 0, 0, 0);
+      t += 250 * dt;
+      res = Math.max(...rhs(x, p, u).map(Math.abs));
+      if (res < tol) break;
+    }
+    return { x, res, t };
+  }
+
+  // Two-trajectory test: integrate from the asset-poor and asset-rich corners.
+  function trapTest(p, u) {
+    const lo = ASSET.map(a => (a > 0 ? 0 : 1)), hi = ASSET.map(a => (a > 0 ? 1 : 0));
+    const a = settle(lo, p, u), b = settle(hi, p, u);
+    const gap = Math.max(...a.x.map((v, i) => Math.abs(v - b.x[i])));
+    return { poor: a.x, rich: b.x, gap, unique: gap < 1e-3 };
+  }
+
+  function cashInputs(p, lift = 0.5, qRec = 0.3, gRel = 1.0, passthrough = 0.0) {
+    const w = p.ref.W;
+    return { lift, passthrough, u_W: ORUS_DLFP * qRec * gRel / (w * (1 - w)) };
+  }
+
+  function mergeInputs(...ds) {
+    const out = {};
+    for (const d of ds) for (const [k, v] of Object.entries(d || {}))
+      out[k] = k.startsWith("u_") ? (out[k] || 0) + v : Math.max(out[k] || 0, v);
+    return out;
+  }
+
+  return { STATES, RELAX, IX, ASSET, defaultParams, scaled, refState, rhs, simulate, jacobian, loopGain, settle, trapTest,
+    cashInputs, mergeInputs, resourcePoverty, foodInsecurity, resilience, twoStateRates,
+    OHIE_CATASTROPHIC_OOP: -0.0448, OHIE_DEPRESSION: -0.0915 };
+})();
+if (typeof module !== "undefined") module.exports = USME;
+
+</script>
+<script>
+(() => {
+const $ = id => document.getElementById(id);
+const p0 = USME.defaultParams();
+const pct = (v, d = 1) => (100 * v).toFixed(d) + "%";
+const pts = (v, d = 2) => (v >= 0 ? "+" : "−") + Math.abs(100 * v).toFixed(d);
+const expit = z => 1 / (1 + Math.exp(-z)), logit = q => Math.log(q / (1 - q));
+const target = (k, shift) => expit(logit(p0.ref[k]) + shift);
+
+const PRESETS = {
+  "Reset": {},
+  "Guaranteed income": { cashOn: true, lift: 0.5, qrec: 0.3, grel: 1, omega: 0 },
+  "Coverage": { uK: 1.0 },
+  "Housing": { uH: 0.5 },
+  "Living wage": { uW: 0.3 },
+  "Neighborhood": { uN: 0.5 },
+  "Food retail": { uF: 1.0 },
+  "Combined": { cashOn: true, lift: 0.5, qrec: 0.3, grel: 1, omega: 0.5, uK: 1.0, uH: 0.5 },
+  "Strong feedback": { fb: 1.75 },
+};
+const DEFAULTS = { cashOn: false, lift: 0.5, qrec: 0.3, grel: 1, omega: 0, uK: 0, uH: 0, uW: 0, uN: 0, uF: 0, fb: 1, shockOn: false, eta: 0.5, disc: "0.03" };
+const RANGES = ["lift", "qrec", "grel", "omega", "uK", "uH", "uW", "uN", "uF", "fb", "eta"];
+
+function setControls(v) {
+  const s = { ...DEFAULTS, ...v };
+  for (const k of RANGES) $(k).value = s[k];
+  $("cashOn").checked = s.cashOn; $("shockOn").checked = s.shockOn; $("disc").value = s.disc;
+}
+function readControls() {
+  const s = {}; for (const k of RANGES) s[k] = parseFloat($(k).value);
+  s.cashOn = $("cashOn").checked; s.shockOn = $("shockOn").checked; s.disc = parseFloat($("disc").value);
+  return s;
+}
+
+// ---------- charts ----------
+function lineChart(svg, t, series, yMax) {
+  const W = 460, H = 250, m = { l: 40, r: 12, t: 10, b: 42 }, w = W - m.l - m.r, h = H - m.t - m.b;
+  const x = v => m.l + (v - t[0]) / (t[t.length - 1] - t[0]) * w, y = v => m.t + (1 - v / yMax) * h;
+  const step = yMax <= 0.25 ? 0.05 : yMax <= 0.6 ? 0.1 : 0.2;
+  let s = "";
+  for (let g = 0; g <= yMax + 1e-9; g += step) s += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)" stroke-width="1"/><text x="${m.l - 6}" y="${y(g) + 4}" text-anchor="end">${Math.round(g * 100)}%</text>`;
+  for (let g = 0; g <= 30; g += 5) s += `<text x="${x(g)}" y="${H - 25}" text-anchor="middle">${g}</text>`;
+  s += `<text x="${m.l + w / 2}" y="${H - 6}" text-anchor="middle">years since the intervention starts</text>`;
+  s += `<line x1="${x(0)}" x2="${x(0)}" y1="${m.t}" y2="${m.t + h}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="2 3"/>`;
+  for (const q of series) {
+    let d = ""; for (let i = 0; i < t.length; i += 2) d += (i ? "L" : "M") + x(t[i]).toFixed(1) + " " + y(Math.min(q.y[i], yMax)).toFixed(1);
+    s += `<path d="${d}" fill="none" stroke="${q.c}" stroke-width="${q.w || 2}" ${q.dash ? 'stroke-dasharray="5 4"' : ""} stroke-linejoin="round"/>`;
+  }
+  svg.innerHTML = s;
+}
+
+// ---------- evidence ----------
+const ORDER = ["P", "O", "W", "E", "H", "K", "F", "S", "T", "N", "Phi"], COLS = ORDER.concat(["Y"]);
+const NAME = { P: "Poverty", O: "Obesity", W: "Living-wage employment", E: "Education", H: "Housing stability", K: "Health coverage", F: "Food retail", S: "Social connectedness", T: "Transportation", N: "Concentrated poverty", Phi: "Food insecurity", Y: "Coverage read-outs" };
+const SYM = { Phi: "Φ" };
+const doi = d => `https://doi.org/${d}`;
+const EDGES = [
+  ["P","O","0","A","A direct effect of individual income on physical health was not found: $1,000 a month for three years produced no measurable change.", ["Miller et al. 2024, NBER Working Paper 32711", doi("10.3386/w32711")]],
+  ["P","E","−","B","Higher school spending raised attainment and lowered adult poverty for children from low-income families, so a weaker local tax base costs education.", ["Jackson, Johnson and Persico 2016", doi("10.1093/qje/qjv036")]],
+  ["P","H","−","B","Eviction and forced moves concentrate among low-income renters.", ["Collinson et al. 2024", doi("10.1093/qje/qjad042")]],
+  ["P","K","±","S","Depends on the state's Medicaid eligibility rules. Set to zero here, as in an expansion state.", null],
+  ["P","F","−","B","Retail supply follows local demand, so the arrow runs from poverty to food retail more than the other way.", ["Allcott et al. 2019", doi("10.1093/qje/qjz015")]],
+  ["P","S","−","C","Low cross-class friendship reflects exposure and friending bias, both shaped by segregation and poverty.", ["Chetty et al. 2022, Social capital II", doi("10.1038/s41586-022-04997-3")]],
+  ["P","T","−","D","Lower vehicle ownership in poorer areas; descriptive only.", null],
+  ["P","N","+","S","Holds by accounting once residential segregation is given.", null],
+  ["P","Phi","+","C","Food insecurity tracks household resources.", null],
+  ["O","P","+","B*","A two-standard-deviation weight increase goes with 9% lower wages for white women; instrumental-variable estimates support causality for that group only.", ["Cawley 2004", doi("10.3368/jhr.XXXIX.2.451")]],
+  ["W","P","−","B","Higher minimum wages raise incomes at the bottom of the family income distribution.", ["Dube 2019", doi("10.1257/app.20170085")]],
+  ["E","P","−","A","Schooling raises individual earnings.", ["Card 1999", doi("10.1016/S1573-4463(99)03011-4")]],
+  ["E","W","+","A","Schooling raises employment and earnings.", ["Card 1999", doi("10.1016/S1573-4463(99)03011-4")]],
+  ["H","P","−","B","Eviction raises homelessness and hospital visits.", ["Collinson et al. 2024", doi("10.1093/qje/qjad042")]],
+  ["H","W","+","C","A forced move raises the probability of being laid off by 11 to 22 points.", ["Desmond and Gershenson 2016", doi("10.1093/socpro/spv025")]],
+  ["K","P","0","A","Coverage did not change labor-force activity, so it does not move the official poverty rate. Its financial effects show up in the read-outs.", ["Baicker et al. 2013, NBER Working Paper 19547", doi("10.3386/w19547")]],
+  ["K","O","0","A","No significant effect on blood pressure, cholesterol or glycated hemoglobin within two years.", ["Baicker et al. 2013", doi("10.1056/NEJMsa1212321")]],
+  ["K","W","0","A","No detectable effect on labor-force activity.", ["Baicker et al. 2013, NBER Working Paper 19547", doi("10.3386/w19547")]],
+  ["K","Y","−","A","Medicaid cut catastrophic out-of-pocket spending by 4.48 points from a 5.5% base and positive depression screens by 9.15 points; Medicaid expansion lowered mortality by 9.4% among low-income adults aged 55 to 64 (Miller, Johnson and Wherry 2021).", ["Baicker et al. 2013", doi("10.1056/NEJMsa1212321")]],
+  ["F","O","0","B","Supermarket entry has a tightly estimated zero effect on healthy purchases; equal supply and prices would close about 9% of the nutritional gap.", ["Allcott et al. 2019", doi("10.1093/qje/qjz015")]],
+  ["S","P","−","C","Economic connectedness is the strongest area-level predictor of upward mobility in one cross-section.", ["Chetty et al. 2022, Social capital I", doi("10.1038/s41586-022-04996-4")]],
+  ["T","W","+","C","Observational association between vehicle access and employment; a randomized fare subsidy raised transit use.", ["Brough, Freedman and Phillips 2022", doi("10.1016/j.regsciurbeco.2022.103803")]],
+  ["N","P","+","B","Children's adult outcomes improve by about 4% per year of exposure to a better area.", ["Chetty and Hendren 2018", doi("10.1093/qje/qjy007")]],
+  ["N","E","−","B","Neighborhood exposure shapes children's later outcomes.", ["Chetty and Hendren 2018", doi("10.1093/qje/qjy007")]],
+  ["N","O","+","A*","A low-poverty housing voucher cut body mass index of 35 or more by 4.61 points and diabetes by 4.31 points; the effect at the usual obesity threshold of 30 was not significant.", ["Ludwig et al. 2011", doi("10.1056/NEJMsa1103216")]],
+  ["Phi","O","+","B*","Food intake falls 10 to 15% over the benefit month; childhood access to food assistance lowered adult metabolic syndrome, with a lag of decades.", ["Shapiro 2005", doi("10.1016/j.jpubeco.2004.05.003")]],
+];
+const GRADE = { A: "randomized trial", B: "quasi-experiment", C: "longitudinal observational", D: "cross-sectional", S: "structural or accounting" };
+function buildMatrix() {
+  let h = "<thead><tr><th></th>" + COLS.map(c => `<th scope="col" title="${NAME[c]}">${SYM[c] || c}</th>`).join("") + "</tr></thead><tbody>";
+  ORDER.forEach(r => {
+    h += `<tr><th scope="row">${NAME[r]}</th>`;
+    COLS.forEach(c => {
+      const i = EDGES.findIndex(e => e[0] === r && e[1] === c);
+      if (i < 0) h += `<td class="${r === c ? "self" : ""}"></td>`;
+      else { const e = EDGES[i]; h += `<td><button type="button" data-i="${i}" aria-pressed="false" class="${e[2] === "0" ? "null" : e[3][0]}" aria-label="${NAME[r]} to ${NAME[c]}, grade ${e[3]}">${e[2]}${e[3]}</button></td>`; }
+    });
+    h += "</tr>";
+  });
+  $("mx").innerHTML = h + "</tbody>";
+  $("mx").addEventListener("click", ev => { const b = ev.target.closest("button"); if (b) showEdge(+b.dataset.i); });
+}
+function showEdge(i) {
+  const e = EDGES[i];
+  document.querySelectorAll("#mx button").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.i === i)));
+  const sign = e[2] === "0" ? "tested, no effect found" : e[2] === "+" ? "raises the target" : e[2] === "±" ? "depends on policy" : "lowers the target";
+  $("detail").innerHTML = `<h3>${NAME[e[0]]} → ${NAME[e[1]]}</h3><p class="meta">${sign} · grade ${e[3][0]}, ${GRADE[e[3][0]]}${e[3].includes("*") ? " · holds for a subgroup or a narrower outcome" : ""}</p><p>${e[4]}</p>` +
+    (e[5] ? `<p class="meta">Source: <a href="${e[5][1]}">${e[5][0]}</a></p>` : `<p class="meta">No single study; see the paper's evidence table.</p>`);
+}
+
+// ---------- compute and render ----------
+let trapCache = {};
+function compute() {
+  const c = readControls();
+  const p = USME.scaled(p0, c.fb); p.eta_C = c.eta;
+  const x0 = USME.refState(p);
+  let u = { u_K: c.uK, u_H: c.uH, u_W: c.uW, u_N: -c.uN, u_F: c.uF };
+  if (c.cashOn) u = USME.mergeInputs(u, USME.cashInputs(p, c.lift, c.qrec, c.grel, c.omega));
+  const lift = c.cashOn ? c.lift : 0;
+  const T0 = 2, TEND = 32, DT = 0.05;
+  const shock = c.shockOn ? (t => (t >= T0 + 5 && t < T0 + 7 ? 1 : 0)) : null;
+  const base = USME.simulate(x0, p, TEND, DT, null, shock, 2);
+  const scen = USME.simulate(x0, p, TEND, DT, t => (t >= T0 - 1e-9 ? u : null), shock, 2);
+  const t = base.t.map(v => v - T0), n = t.length;
+  const Pm = scen.X.map(r => r[0]), Pt = scen.X.map((r, i) => r[0] * (t[i] >= -1e-9 ? 1 - lift : 1));
+  const Pb = base.X.map(r => r[0]), Ob = base.X.map(r => r[1]), Os = scen.X.map(r => r[1]);
+  const at = yr => t.findIndex(v => v >= yr - 1e-9);
+  const i10 = at(10), i30 = n - 1;
+
+  $("tP10").textContent = pts(Pt[i10] - Pb[i10]) + " pts";
+  $("tP10s").textContent = `${pct(Pb[i10])} → ${pct(Pt[i10])}; market income ${pts(Pm[i10] - Pb[i10])} pts`;
+  $("tO30").textContent = pts(Os[i30] - Ob[i30]) + " pts";
+  $("tO30s").textContent = `${pct(Ob[i30])} → ${pct(Os[i30])}`;
+  const gain = USME.loopGain(USME.jacobian(x0, p, null));
+  $("tG").textContent = gain.toFixed(3);
+  $("tGs").innerHTML = gain < 1 ? '<span class="pill good">resting state stable</span>' : '<span class="pill bad">resting state unstable</span>';
+  const key = c.fb.toFixed(2);
+  if (!trapCache[key]) trapCache[key] = USME.trapTest(USME.scaled(p0, c.fb), null);
+  const tr = trapCache[key];
+  $("tE").textContent = tr.unique ? "one" : "two";
+  $("tEs").innerHTML = tr.unique ? '<span class="pill good">no trap</span> poverty settles at ' + pct(tr.rich[0]) : '<span class="pill bad">trap</span> poverty ' + pct(tr.rich[0]) + " or " + pct(tr.poor[0]);
+
+  const yP = Math.max(0.2, Math.ceil(Math.max(...Pb, ...Pm) * 20) / 20);
+  lineChart($("chP"), t, [{ y: Pb, c: "var(--base)", dash: 1 }, { y: Pm, c: "var(--accent)", dash: 1, w: 1.5 }, { y: Pt, c: "var(--pov)", w: 2.5 }], yP);
+  lineChart($("chO"), t, [{ y: Ob, c: "var(--base)", dash: 1 }, { y: Os, c: "var(--ob)", w: 2.5 }], 0.6);
+
+  const labels = { W: "Living-wage employment", E: "Education", H: "Housing stability", K: "Health coverage", F: "Food retail", S: "Social connectedness", T: "Transportation", N: "Concentrated poverty" };
+  $("bars").innerHTML = USME.RELAX.map(k => {
+    const d = scen.X[i30][USME.IX[k]] - base.X[i30][USME.IX[k]], w = Math.min(Math.abs(d) / 0.25, 1) * 50;
+    const worse = (k === "N") ? d > 0 : d < 0;
+    return `<div class="bar"><span>${labels[k]}</span><div class="track"><div class="fill ${worse ? "neg" : ""}" style="${d >= 0 ? "left:50%" : "right:50%"};width:${w}%"></div></div><span class="val">${pts(d, 1)}</span></div>`;
+  }).join("");
+
+  let pyP = 0, pyO = 0;
+  for (let i = at(0); i < n - 1; i++) {
+    const dt = t[i + 1] - t[i], d0 = Math.exp(-c.disc * t[i]), d1 = Math.exp(-c.disc * t[i + 1]);
+    pyP += 0.5 * dt * (d0 * (Pb[i] - Pt[i]) + d1 * (Pb[i + 1] - Pt[i + 1]));
+    pyO += 0.5 * dt * (d0 * (Ob[i] - Os[i]) + d1 * (Ob[i + 1] - Os[i + 1]));
+  }
+  const dK = scen.X[i10][USME.IX.K] - base.X[i10][USME.IX.K];
+  const Phi = (X, uu) => USME.foodInsecurity(USME.resourcePoverty(X[0], uu), p);
+  const rows = [
+    ["Poverty person-years averted per 1,000 residents, 30 years", (1000 * pyP).toFixed(0)],
+    ["Obesity person-years averted per 1,000 adults, 30 years", (1000 * pyO).toFixed(1)],
+    ["Food insecurity after 10 years", pts(Phi(scen.X[i10], u) - Phi(base.X[i10], null)) + " pts"],
+    ["Coverage after 10 years", pts(dK) + " pts"],
+    ["Fewer with catastrophic medical bills, per 100 low-income adults gaining coverage", dK > 1e-6 ? "4.5" : "–"],
+    ["Fewer screening positive for depression, per 100 gaining coverage", dK > 1e-6 ? "9.2" : "–"],
+  ];
+  $("ro").innerHTML = rows.map(r => `<dt>${r[0]}</dt><dd>${r[1]}</dd>`).join("");
+  $("roNote").textContent = "Person-years are discounted at " + (100 * c.disc).toFixed(0) + "%. The two coverage lines are trial results from the Oregon Health Insurance Experiment, not model output.";
+
+  $("liftV").textContent = pct(c.lift, 0); $("qrecV").textContent = pct(c.qrec, 0); $("grelV").textContent = "$" + Math.round(1000 * c.grel).toLocaleString("en-US") + " a month";
+  $("omegaV").textContent = c.omega.toFixed(2); $("fbV").textContent = "×" + c.fb.toFixed(2); $("etaV").textContent = c.eta.toFixed(2);
+  const tv = (k, sh) => `${pct(p0.ref[k], 0)} → ${pct(target(k, sh), 0)}`;
+  $("uKV").textContent = tv("K", c.uK); $("uHV").textContent = tv("H", c.uH); $("uWV").textContent = tv("W", c.uW);
+  $("uNV").textContent = tv("N", -c.uN); $("uFV").textContent = tv("F", c.uF);
+}
+
+let timer = null;
+const schedule = () => { clearTimeout(timer); timer = setTimeout(compute, 30); };
+$("presets").innerHTML = Object.keys(PRESETS).map(k => `<button type="button" data-k="${k}">${k}</button>`).join("");
+$("presets").addEventListener("click", ev => { const b = ev.target.closest("button"); if (b) { setControls(PRESETS[b.dataset.k]); compute(); } });
+document.querySelectorAll(".rail input, .rail select").forEach(el => el.addEventListener("input", schedule));
+buildMatrix(); showEdge(EDGES.findIndex(e => e[0] === "F" && e[1] === "O"));
+setControls(PRESETS["Combined"]); compute();
+})();
+</script>
+</body>
+</html>
